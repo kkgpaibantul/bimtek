@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bimtek Korektor USBD PAI 2026</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Tema Hijau Modern (Emerald) */
+            --bg-body: #f4f7f6; /* Abu-abu sangat muda yang bersih */
+            --surface: #ffffff;
+            --primary: #059669;
+            --primary-light: #d1fae5;
+            --primary-dark: #047857;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --danger: #ef4444;
+            --danger-light: #fee2e2;
+            --warning: #f59e0b;
+            --warning-light: #fef3c7;
+            --border: #e2e8f0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-dark);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(5, 150, 105, 0.03) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(5, 150, 105, 0.03) 0%, transparent 40%);
+        }
+
+        /* Kanvas Full Screen tanpa Box Rounded */
+        .canvas {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Navigasi Kiri Kanan (Thin Middle Modern) */
+        .nav-side {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 54px;
+            height: 54px;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 100;
+            transition: all 0.3s ease;
+            color: var(--text-muted);
+        }
+        .nav-side.prev { left: 24px; }
+        .nav-side.next { right: 24px; }
+        
+        .nav-side:hover:not(:disabled) {
+            background: rgba(209, 250, 229, 0.5); /* primary-light transparan */
+            color: var(--primary);
+            transform: translateY(-50%) scale(1.1);
+        }
+        .nav-side:disabled {
+            opacity: 0.15;
+            cursor: not-allowed;
+        }
+        .nav-side svg {
+            width: 36px;
+            height: 36px;
+            stroke: currentColor;
+            stroke-width: 1.2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* Sistem Slide */
+        .slide-container {
+            position: relative;
+            width: 100%;
+            max-width: 1600px; /* Batas wajar agar tidak terlalu melebar di layar ultrawide */
+            height: 100%;
+            margin: 0 auto;
+        }
+
+        .slide {
+            position: absolute;
+            inset: 0;
+            padding: 60px 110px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.98);
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1;
+        }
+        .slide.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: scale(1);
+            z-index: 5;
+        }
+
+        /* Slide Praktik (Layar Penuh) */
+        .slide.slide-practice {
+            padding: 30px 100px; /* Padding diminimalkan agar ruang praktik maksimal */
+        }
+
+        /* Tipografi & Layout Dasar */
+        .layout-center { text-align: center; align-items: center; }
+        .layout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; height: 100%; }
+        
+        .tagline {
+            font-size: 14px; font-weight: 800; text-transform: uppercase;
+            letter-spacing: 3px; color: var(--primary); margin-bottom: 16px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        h1 { font-size: 56px; font-weight: 800; line-height: 1.15; color: var(--text-dark); margin-bottom: 24px; letter-spacing: -1.5px; }
+        h2 { font-size: 38px; font-weight: 800; line-height: 1.25; color: var(--text-dark); margin-bottom: 20px; letter-spacing: -1px; display: flex; align-items: center; gap: 12px; }
+        p { font-size: 18px; line-height: 1.6; color: var(--text-muted); margin-bottom: 24px; }
+        .lead { font-size: 22px; color: var(--text-dark); }
+
+        /* Komponen UI */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.05);
+            transition: 0.3s;
+        }
+        .card:hover { border-color: var(--primary-light); box-shadow: 0 15px 35px -10px rgba(5, 150, 105, 0.15); transform: translateY(-4px); }
+        .card h3 { font-size: 20px; font-weight: 700; margin-bottom: 12px; color: var(--text-dark); display: flex; align-items: center; gap: 10px; }
+        
+        .icon-thin { width: 36px; height: 36px; stroke: var(--primary); stroke-width: 1.2; fill: none; flex-shrink: 0; }
+
+        .list-modern { list-style: none; display: flex; flex-direction: column; gap: 16px; }
+        .list-modern li { display: flex; align-items: flex-start; gap: 16px; font-size: 18px; line-height: 1.5; color: var(--text-dark); }
+        .list-modern .num {
+            width: 32px; height: 32px; background: var(--primary-light); color: var(--primary);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 14px; flex-shrink: 0; margin-top: -2px;
+        }
+
+        .alert {
+            padding: 16px 24px; border-radius: 12px; font-weight: 600; display: flex; gap: 16px; align-items: center; font-size: 16px; margin-top: 10px;
+        }
+        .alert-warning { background: var(--warning-light); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.2); }
+        .alert-danger { background: var(--danger-light); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.2); }
+
+        /* Mockup Antarmuka Papan Ujian */
+        .ui-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 20px; border-radius: 16px; border: 2px solid var(--primary);
+            background: var(--surface); margin-top: 20px; box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.1);
+        }
+        .ui-char {
+            font-family: 'JetBrains Mono', monospace; width: 40px; height: 46px;
+            background: var(--bg-body); border: 1px solid var(--border); border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20px;
+        }
+        .ui-char.filled { background: var(--primary-light); color: var(--primary-dark); border-color: var(--primary); }
+
+        /* --- MOCKUP BROWSER TABS UNTUK SLIDE PRAKTIK --- */
+        .browser-mockup {
+            display: flex; flex-direction: column; width: 100%; height: 100%;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 16px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.15);
+        }
+        .browser-header {
+            background: #e2e8f0; display: flex; align-items: flex-end; padding: 0 16px;
+            height: 50px; border-bottom: 1px solid var(--border); gap: 16px;
+        }
+        .browser-dots { display: flex; gap: 8px; margin-bottom: 18px; }
+        .browser-dots span { width: 12px; height: 12px; border-radius: 50%; }
+        .browser-dots span:nth-child(1) { background: #ef4444; }
+        .browser-dots span:nth-child(2) { background: #f59e0b; }
+        .browser-dots span:nth-child(3) { background: #10b981; }
+        
+        .browser-tabs { display: flex; flex: 1; gap: 6px; height: 38px; }
+        .b-tab {
+            flex: 1; max-width: 50%; background: #cbd5e1; border: none;
+            border-radius: 10px 10px 0 0; display: flex; align-items: center; gap: 10px;
+            padding: 0 20px; font-family: 'JetBrains Mono', monospace; font-size: 13px;
+            color: var(--text-muted); cursor: pointer; transition: 0.2s;
+        }
+        .b-tab.active { background: var(--surface); color: var(--primary-dark); font-weight: 700; }
+        .b-tab:hover:not(.active) { background: #94a3b8; color: white; }
+        .b-tab svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
+        
+        .browser-content { flex: 1; position: relative; background: var(--bg-body); }
+        .tab-pane { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: 0.3s; }
+        .tab-pane.active { opacity: 1; pointer-events: auto; }
+        .tab-pane iframe { width: 100%; height: 100%; border: none; }
+    </style>
+</head>
+<body>
+
+<div class="canvas">
+
+    <!-- Tombol Navigasi Kiri -->
+    <button class="nav-side prev" id="btnPrev" onclick="move(-1)" aria-label="Slide Sebelumnya">
+        <svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg>
+    </button>
+
+    <div class="slide-container">
+        
+        <!-- Slide 1: Sampul -->
+        <div class="slide layout-center active">
+            <div class="tagline">
+                <svg class="icon-thin" style="width:20px;height:20px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+                Sistem Input LJK Digital 2026
+            </div>
+            <h1 style="max-width: 900px;">Bimbingan Teknis Korektor<br>USBD PAI & BP</h1>
+            <p class="lead" style="max-width: 700px; margin: 0 auto;">
+                Menyamakan persepsi antarkorektor dan mengenal sistem penilaian USBD PAI Tahun 2026 Kabupaten Bantul
+            </p>
+        </div>
+
+        <!-- Slide 2: Latar Belakang & Tujuan -->
+        <div class="slide layout-grid">
+            <div>
+                <h2>
+                    <svg class="icon-thin" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                    Fokus Utama Kita
+                </h2>
+                <p>Jumlah lembar jawab ujian sekitar 9.134 siswa. Kita membutuhkan prosedur yang seragam agar proses koreksi berjalan cepat tanpa mengorbankan kualitas nilai siswa.</p>
+                <div class="card" style="background: transparent; border: 1px solid var(--border); box-shadow: none;">
+                    <ul class="list-modern">
+                        <li><div class="num">1</div>Menyamakan persepsi dan ritme kerja antar-korektor.</li>
+                        <li><div class="num">2</div>Meminimalisir kesalahan pemindahan nilai (human error).</li>
+                        <li><div class="num">3</div>Menjamin seluruh data terinput akurat dan langsung tervalidasi.</li>
+                    </ul>
+                </div>
+            </div>
+            <div>
+                <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23059669' stroke-width='0.5'><circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='6'/><circle cx='12' cy='12' r='2'/></svg>" style="width:100%; max-width:400px; display:block; margin:auto; opacity:0.07;">
+            </div>
+        </div>
+
+        <!-- Slide 3: Kerja Tim -->
+        <div class="slide layout-grid">
+            <div>
+                <h2>
+                    <svg class="icon-thin" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    Langkah Kerja Tim Berpasangan
+                </h2>
+                <p>Setiap tim terdiri dari dua orang korektor. Beban target per orang adalah mengoreksi minimal 150 lembar jawaban siswa.</p>
+                <div style="display:flex; gap:20px; margin-top:30px;">
+                    <div class="card" style="flex:1; border-top: 4px solid var(--primary);">
+                        <h3>Pembaca LJK</h3>
+                        <p style="font-size:15px; margin:0;">Membacakan jawaban fisik sekaligus melakukan verifikasi karakter yang muncul di layar monitor.</p>
+                    </div>
+                    <div class="card" style="flex:1; border-top: 4px solid var(--warning);">
+                        <h3>Pengetik</h3>
+                        <p style="font-size:15px; margin:0;">Fokus pada papan ketik. Merespons instruksi pembaca dan memastikan jawaban tidak terlewat.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="card" style="background: var(--primary-dark); color: white; border: none;">
+                <h3 style="color: white;">Aturan Baku Pasangan</h3>
+                <ul class="list-modern" style="margin-top:20px;">
+                    <li style="color:#f1f5f9;"><div class="num" style="background:rgba(255,255,255,0.2);color:white;">!</div>Wajib bertukar peran secara berkala untuk mencegah kelelahan mata.</li>
+                    <li style="color:#f1f5f9;"><div class="num" style="background:rgba(255,255,255,0.2);color:white;">!</div>Jangan berpindah lembar ujian sebelum satu baris data benar-benar valid.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Slide 4: Validasi 20 Soal -->
+        <div class="slide">
+            <h2 style="justify-content:center;">
+                <svg class="icon-thin" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                Validasi Silang Berlapis
+            </h2>
+            <p style="text-align:center; max-width:800px; margin: 0 auto 40px;">Bekerjalah menggunakan sistem pecah fokus. Lakukan pengecekan ketat setiap <strong style="color:var(--primary);">20 jawaban</strong> untuk menghindari salah pergeseran nomor.</p>
+            
+            <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:20px;">
+                <div class="card">
+                    <div class="tagline">Satu</div>
+                    <h3>Ketik 20 Awal</h3>
+                    <p style="font-size:15px; margin:0;">Pengetik memasukkan 20 jawaban pertama dari siswa, lalu cek untuk validasi</p>
+                </div>
+                <div class="card">
+                    <div class="tagline">Dua</div>
+                    <h3>Cek Visual</h3>
+                    <p style="font-size:15px; margin:0;">Pembaca mencocokkan deretan huruf di layar monitor dengan kertas LJK fisik.</p>
+                </div>
+                <div class="card">
+                    <div class="tagline">Tiga</div>
+                    <h3>Beri Tanda</h3>
+                    <p style="font-size:15px; margin:0;">Gunakan spidol untuk mencoret kertas ujian sebagai penanda batas validasi blok pertama.</p>
+                </div>
+                <div class="card">
+                    <div class="tagline">Empat</div>
+                    <h3>Tuntaskan</h3>
+                    <p style="font-size:15px; margin:0;">Lanjutkan proses yang sama untuk 20 soal terakhir. Centang kertas LJK saat usai.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 5: Antarmuka UI -->
+        <div class="slide layout-grid">
+            <div>
+                <h2>
+                    <svg class="icon-thin" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    Pengenalan Antarmuka
+                </h2>
+                <p>Ruang kerja didesain terang dan bersih. Baris siswa yang sedang Anda kerjakan akan menyala (highlight) secara otomatis agar mata tidak salah fokus ke baris lain.</p>
+                <ul class="list-modern">
+                    <li><div class="num" style="background:transparent;border:1px solid var(--border);">1</div>Font khusus menjamin huruf A, B, C, D terbaca presisi.</li>
+                    <li><div class="num" style="background:transparent;border:1px solid var(--border);">2</div>Kursor otomatis melompat ke kotak sebelahnya.</li>
+                </ul>
+            </div>
+            <div>
+                <div class="tagline">Simulasi Baris Aktif</div>
+                <div class="ui-row">
+                    <div>
+                        <div style="font-weight:800; font-size:18px; color:var(--text-dark);">Ahmad Fatih</div>
+                        <div style="font-size:13px; color:var(--text-muted);">Ruang 01 • Kls 6</div>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <div class="ui-char filled">A</div>
+                        <div class="ui-char filled">C</div>
+                        <div class="ui-char filled">D</div>
+                        <div class="ui-char" style="border:2px solid var(--primary); box-shadow:0 0 0 3px rgba(5,150,105,0.2);"></div>
+                    </div>
+                    <div style="font-size:13px; font-weight:700; color:var(--text-muted);">◻ Absen</div>
+                </div>
+                <div class="ui-row" style="opacity:0.4; border-color:var(--border); box-shadow:none; background:transparent;">
+                    <div>
+                        <div style="font-weight:800; font-size:18px; color:var(--text-dark);">Aisyah Putri</div>
+                        <div style="font-size:13px; color:var(--text-muted);">Ruang 01 • Kls 6</div>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <div class="ui-char"></div><div class="ui-char"></div><div class="ui-char"></div><div class="ui-char"></div>
+                    </div>
+                    <div style="font-size:13px; font-weight:700; color:var(--text-muted);">◻ Absen</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 6: Aturan 1 -->
+        <div class="slide layout-center">
+            <div class="tagline">Fitur Sistem #1</div>
+            <h2 style="justify-content:center;">
+                <svg class="icon-thin" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                Auto-Save Kebal Putus Internet
+            </h2>
+            <p style="max-width:800px; margin: 0 auto 40px;">Sistem menyimpan setiap huruf yang Anda ketik langsung ke memori internal browser laptop Anda. Jangan panik saat koneksi Wi-Fi tiba-tiba mati di tengah jalan.</p>
+            
+            <div class="layout-grid" style="gap:30px; text-align:left; height:auto; max-width:800px; width:100%;">
+                <div class="card" style="padding:24px;">
+                    <h3>Penyimpanan Lokal</h3>
+                    <p style="font-size:15px; margin:0;">Progres Anda tidak akan hilang meskipun laman tertutup, selama Anda tidak membersihkan cache peramban.</p>
+                </div>
+                <div class="card" style="padding:24px; background:var(--primary-light); border-color:var(--primary);">
+                    <h3 style="color:var(--primary-dark);">Kirim Permanen</h3>
+                    <p style="font-size:15px; margin:0; color:var(--primary-dark);">Data baru akan ditransfer ke peladen (server) kabupaten hanya ketika Anda menekan tombol Simpan di akhir.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 7: Aturan 2 -->
+        <div class="slide layout-grid">
+            <div>
+                <div class="tagline" style="color:var(--danger);">Fitur Sistem #2</div>
+                <h2>
+                    <svg class="icon-thin" style="stroke:var(--danger);" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>
+                    Menandai Anak Absen
+                </h2>
+                <p>Langkah sebelum mengetik LJK adalah mencocokkan jumlah tumpukan fisik. Jika lembar jawab anak tidak ada, langsung centang kotak "Absen" di layar.</p>
+                <div class="alert alert-danger">
+                    <svg class="icon-thin" style="stroke:var(--danger); width:24px;" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    Jangan biarkan baris kosong tanpa dicentang absennya.
+                </div>
+            </div>
+            <div class="card" style="border-left: 6px solid var(--danger);">
+                <h3 style="color:var(--text-dark);">Efek Kotak Absen</h3>
+                <ul class="list-modern" style="margin-top:16px;">
+                    <li><div class="num" style="background:var(--danger-light);color:var(--danger);">1</div>Baris siswa tersebut akan meredup dan terkunci total.</li>
+                    <li><div class="num" style="background:var(--danger-light);color:var(--danger);">2</div>Membebaskan baris tersebut dari validasi wajib 40 karakter.</li>
+                    <li><div class="num" style="background:var(--danger-light);color:var(--danger);">3</div>Sistem otomatis mencatat nilainya sebagai peserta tidak hadir.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Slide 8: Aturan 3 -->
+        <div class="slide layout-center">
+            <div class="tagline">Fitur Sistem #3</div>
+            <h2 style="justify-content:center;">
+                <svg class="icon-thin" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="8" y1="12" x2="8" y2="12"/><line x1="12" y1="12" x2="12" y2="12"/><line x1="16" y1="12" x2="16" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+                Auto Geser Saat Input Jawaban
+            </h2>
+            <p style="max-width:750px; margin: 0 auto 40px;">Mengurangi penggunaan mouse saat mengoreksi. Kecepatan kerja Anda bergantung pada ritme jari di atas tombol A, B, C, D.</p>
+
+            <div style="display:flex; justify-content:center; gap:30px; width:100%;">
+                <div class="card" style="width:280px; text-align:left;">
+                    <div style="font-family:'JetBrains Mono'; font-weight:800; font-size:24px; color:var(--primary); margin-bottom:12px;">[ SPASI ]</div>
+                    <h3 style="font-size:16px;">Jawaban Kosong</h3>
+                    <p style="font-size:14px; margin:0;">Tekan spasi jika siswa mengosongkan jawaban. Sistem langsung mengubahnya menjadi tanda strip (-).</p>
+                </div>
+                <div class="card" style="width:280px; text-align:left;">
+                    <div style="font-family:'JetBrains Mono'; font-weight:800; font-size:24px; color:var(--danger); margin-bottom:12px;">[ BACKSPACE ]</div>
+                    <h3 style="font-size:16px;">Revisi Mundur</h3>
+                    <p style="font-size:14px; margin:0;">Satu ketukan akan menghapus karakter sekaligus menarik kursor mundur untuk perbaikan cepat.</p>
+                </div>
+                <div class="card" style="width:280px; text-align:left;">
+                    <div style="font-family:'JetBrains Mono'; font-weight:800; font-size:24px; color:var(--warning); margin-bottom:12px;">40 DIGIT</div>
+                    <h3 style="font-size:16px;">Syarat Mutlak</h3>
+                    <p style="font-size:14px; margin:0;">Indikator selesai baru menyala jika genap 40 huruf terisi. Kurang satu saja, sistem menolak simpan.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 9: Pelaporan -->
+        <div class="slide layout-grid">
+            <div>
+                <h2>
+                    <svg class="icon-thin" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                    Laporkan Progres Koreksi
+                </h2>
+                <p>Setelah seluruh data siswa dalam satu sekolah selesai diinput, tim wajib melaporkan penyelesaian tersebut agar terpantau di dasbor kabupaten.</p>
+                <div class="alert alert-warning">
+                    <svg class="icon-thin" style="stroke:var(--warning); width:24px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    Lakukan pelaporan segera sesaat setelah 1 sekolah dituntaskan.
+                </div>
+            </div>
+            <div class="card" style="background:transparent; border:1px solid var(--border); box-shadow:none;">
+                <h3>Langkah Pelaporan:</h3>
+                <ul class="list-modern" style="margin-top:20px;">
+                    <li>
+                        <div class="num" style="background:var(--surface);border:1px solid var(--border);">1</div>
+                        <div>Akses tab Portal Pelaporan.<br><span style="font-size:14px; color:var(--primary); font-family:monospace; font-weight:700;">https://kkgpaibantul.github.io/korektor</span></div>
+                    </li>
+                    <li>
+                        <div class="num" style="background:var(--surface);border:1px solid var(--border);">2</div>
+                        <div>Pilih Kapanewon & Sekolah Anda.</div>
+                    </li>
+                    <li>
+                        <div class="num" style="background:var(--surface);border:1px solid var(--border);">3</div>
+                        <div>Klik Simpan agar progres masuk dasbor pusat dan total lembar jawab yang dikoreksi sudah tercatat di dashboard.</div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Slide 10: Praktik (Layar Penuh, Tab Browser) -->
+        <div class="slide slide-practice">
+            <div class="browser-mockup">
+                <!-- Browser Header -->
+                <div class="browser-header">
+                    <div class="browser-dots">
+                        <span></span><span></span><span></span>
+                    </div>
+                    <div class="browser-tabs">
+                        <button class="b-tab active" onclick="switchTab(0)">
+                            <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                            https://kkgpaibantul.github.io/usbd2026
+                        </button>
+                        <button class="b-tab" onclick="switchTab(1)">
+                            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                            https://kkgpaibantul.github.io/korektor
+                        </button>
+                    </div>
+                </div>
+                <!-- Browser Content (iFrames) -->
+                <div class="browser-content">
+                    <div class="tab-pane active" id="pane-0">
+                        <!-- Tautan iframe telah disiapkan -->
+                        <iframe src="https://kkgpaibantul.github.io/usbd2026" title="Sistem Input Nilai"></iframe>
+                    </div>
+                    <div class="tab-pane" id="pane-1">
+                        <iframe src="https://kkgpaibantul.github.io/korektor" title="Portal Pelaporan"></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Tombol Navigasi Kanan -->
+    <button class="nav-side next" id="btnNext" onclick="move(1)" aria-label="Slide Selanjutnya">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+    </button>
+
+</div>
+
+<script>
+    // Logika Navigasi Slide
+    const slides = document.querySelectorAll('.slide');
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    let currentSlide = 0;
+    const total = slides.length;
+
+    function updateSlide() {
+        slides.forEach((slide, i) => {
+            slide.classList.remove('active');
+            if(i === currentSlide) slide.classList.add('active');
+        });
+        
+        btnPrev.disabled = currentSlide === 0;
+        btnNext.disabled = currentSlide === total - 1;
+    }
+
+    function move(dir) {
+        currentSlide = Math.max(0, Math.min(total - 1, currentSlide + dir));
+        updateSlide();
+    }
+
+    // Navigasi via Keyboard
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'Space') { e.preventDefault(); move(1); }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
+    });
+
+    // Logika Tabs di Slide Praktik (Mirip Tab Browser)
+    const tabBtns = document.querySelectorAll('.b-tab');
+    const tabPanes = document.querySelectorAll('.tab-pane');
+    function switchTab(index) {
+        tabBtns.forEach((btn, i) => {
+            btn.classList.toggle('active', i === index);
+            tabPanes[i].classList.toggle('active', i === index);
+        });
+    }
+
+    // Inisialisasi awal
+    updateSlide();
+</script>
+
+</body>
+</html>
